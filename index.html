@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bike Coach</title>
+  <meta name="theme-color" content="#111827">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <style>
+    :root { --gap:14px; --radius:14px; --bg:#0b0f14; --card:#121821; --stroke:#1e2a3a; --muted:#9fb3c8; --primary:#0a7cff; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:#e8eef7;}
+    header { position:sticky; top:0; padding:18px 16px; background:linear-gradient(180deg,#0a7cff,#0a5cd1); font-weight:800; letter-spacing:.3px; }
+    main { padding: var(--gap); max-width: 980px; margin: 0 auto; }
+    .card { background:var(--card); border:1px solid var(--stroke); border-radius:var(--radius); padding:var(--gap); box-shadow:0 12px 28px rgba(0,0,0,.12); margin-bottom:var(--gap); }
+    h2,h3 { margin:0 0 10px 0; }
+    label { font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
+    input, select { width:100%; padding:12px 14px; border-radius:12px; border:1px solid #233247; background:#0e141d; color:#e8eef7; }
+    button { padding:12px 14px; border-radius:12px; border:1px solid var(--stroke); background:var(--primary); color:white; font-weight:800; }
+    button.ghost { background:transparent; color:#cfe2ff; }
+    .row3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--gap); }
+    .muted { color:var(--muted); font-size:13px; }
+    .pill { display:inline-block; padding:6px 10px; border-radius:999px; border:1px solid #2a3a53; font-size:12px; color:#cfe2ff;}
+    .timer { font-size:46px; text-align:center; font-weight:900; letter-spacing:1px; }
+    progress { width:100%; height:12px; }
+    #rideSteps { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+    .step { display:flex; gap:10px; align-items:center; justify-content:space-between; background:#0f151f; border:1px solid #1c283a; border-radius:12px; padding:10px; }
+    .step small { color:var(--muted); display:block; }
+    a.link { color:#9ec5ff; text-decoration:underline; }
+    .inline { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+    /* --- Ride HUD (landscape fullscreen) --- */
+    #rideHUD { position: fixed; inset: 0; background:#000; color:#fff; display:none; z-index: 9999; touch-action: manipulation; }
+    #rideHUD.active { display:block; }
+    /* glossy white text effect */
+    .glossy { background: linear-gradient(180deg,#ffffff 0%, #f0f3f9 30%, #bfc9d6 60%, #ffffff 100%);
+              -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+              text-shadow: 0 6px 18px rgba(255,255,255,0.12), 0 2px 8px rgba(255,255,255,0.08); }
+    #rideHUD .hud-total { position:absolute; top: max(2vh, env(safe-area-inset-top)); left: max(2vw, env(safe-area-inset-left)); font-size: 4vw; font-weight: 800; }
+    #rideHUD .hud-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size: 16vw; font-weight: 900; letter-spacing: 1px; line-height: 1; }
+    #rideHUD .hud-bottom { position:absolute; left:4vw; right:4vw; bottom: max(4vh, env(safe-area-inset-bottom)); display:flex; justify-content:space-between; align-items:flex-end; gap: 4vw; }
+    #rideHUD .hud-box { font-size: 6vw; font-weight: 800; line-height: 1; }
+    #rideHUD .hud-label { font-size: 3vw; opacity: .8; display:block; margin-bottom: 0.6vw; }
+    @media (orientation: portrait) {
+      #rideHUD .hud-center { font-size: 22vw; }
+      #rideHUD .hud-box { font-size: 8vw; }
+      #rideHUD .hud-label { font-size: 4vw; }
+      #rideHUD .hud-total { font-size: 6vw; }
+    }
+
+    /* Dancing figure */
+    #dancer { position:absolute; left:50%; bottom:18vh; transform: translateX(-50%); width:22vw; height:22vw; display:none; pointer-events:none; }
+    #dancer.active { display:block; }
+    .man { position:absolute; left:50%; bottom:0; transform: translateX(-50%); width: 10vw; height: 18vw; }
+    .head { position:absolute; left:50%; top:0; transform: translateX(-50%); width:4vw; height:4vw; background:#fff; border-radius:50%; box-shadow: 0 6px 18px rgba(255,255,255,0.18); }
+    .torso { position:absolute; left:50%; top:4vw; transform: translateX(-50%); width:1.2vw; height:7vw; background:#fff; border-radius:0.8vw; }
+    .arm { position:absolute; width:1vw; height:6vw; background:#fff; border-radius:0.6vw; top:4.2vw; transform-origin: top center; }
+    .arm.left { left: calc(50% - 2vw); animation: arm-left 0.6s infinite ease-in-out alternate; }
+    .arm.right { left: calc(50% + 1vw); animation: arm-right 0.6s infinite ease-in-out alternate; }
+    .leg { position:absolute; width:1.2vw; height:7vw; background:#fff; border-radius:0.6vw; top:10vw; transform-origin: top center; }
+    .leg.left { left: calc(50% - 1.5vw); animation: leg-left 0.6s infinite ease-in-out alternate; }
+    .leg.right { left: calc(50% + 0.3vw); animation: leg-right 0.6s infinite ease-in-out alternate; }
+    @keyframes arm-left { from { transform: rotate(40deg); } to { transform: rotate(-20deg); } }
+    @keyframes arm-right { from { transform: rotate(-40deg); } to { transform: rotate(20deg); } }
+    @keyframes leg-left { from { transform: rotate(-10deg) translateY(0); } to { transform: rotate(20deg) translateY(-0.6vw); } }
+    @keyframes leg-right { from { transform: rotate(10deg) translateY(0); } to { transform: rotate(-20deg) translateY(-0.6vw); } }
+    .bounce { animation: bounce 0.6s infinite ease-in-out alternate; }
+    @keyframes bounce { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -1.6vw); } }
+
+  </style>
+</head>
+<body>
+  <header>Bike Coach</header>
+  <main>
+
+    <section class="card">
+      <h2>Ride setup</h2>
+      <div class="row3">
+        <div>
+          <label>Choose a ride</label>
+          <select id="rideSelect"></select>
+        </div>
+        <div>
+          <label>Voice coach</label>
+          <select id="voiceSelect">
+            <option value="on">On (TTS)</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div>
+          <label>Auto-start music</label>
+          <select id="musicAuto">
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="rideSteps" aria-live="polite"></div>
+
+      <div style="margin-top:10px">
+        <canvas id="timelineCanvas" height="160" style="width:100%; border:1px solid #1e2a3a; border-radius:12px;"></canvas>
+        <div class="muted" style="margin-top:6px">Top: target cadence (RPM). Bottom: target resistance (R). Width = duration. Vertical = progress.</div>
+      </div>
+
+      <div class="inline" style="margin-top:12px;">
+        <button id="startRide">Start Ride</button>
+        <button class="ghost" id="pauseRide">Pause</button>
+        <button class="ghost" id="resetRide">Reset</button>
+        <span class="pill" id="phasePill">Ready</span>
+      </div>
+
+      <div class="timer" id="mainTimer">00:00</div>
+      <progress id="rideProgress" max="1" value="0"></progress>
+      <p class="muted" id="nextCue">Next: —</p>
+
+      <div class="row3" style="margin-top:10px;">
+        <div><label>Avg Power (W)</label><input id="metPower" type="number" inputmode="numeric" placeholder="e.g., 200"></div>
+        <div><label>Avg Cadence (rpm)</label><input id="metCad" type="number" inputmode="numeric" placeholder="e.g., 90"></div>
+        <div><label>Resistance</label><input id="metRes" type="number" inputmode="numeric" placeholder="e.g., 6"></div>
+      </div>
+      <div class="inline" style="margin-top:8px;">
+        <button class="ghost" id="logSplit">Log current step</button>
+        <button class="ghost" id="exportSplits">Export Splits CSV</button>
+        <span id="splitNotice" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Spotify (optional)</h3>
+      <p class="muted">Requires Spotify Premium. First, <a class="link" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">create a Spotify app</a> and put your <code>CLIENT_ID</code> and <code>REDIRECT_URI</code> into <code>config.js</code>.</p>
+      <div class="row3">
+        <div>
+          <label>Status</label>
+          <div id="spStatus" class="pill">Disconnected</div>
+        </div>
+        <div>
+          <label>Playlist/Album/Track URL</label>
+          <input id="spInput" placeholder="e.g. https://open.spotify.com/playlist/..." />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <div class="inline">
+            <button id="spConnect">Connect Spotify</button>
+            <button class="ghost" id="spPlay">Play</button>
+            <button class="ghost" id="spPause">Pause</button>
+          </div>
+        </div>
+      </div>
+      <p class="muted">Tip: Tap Connect before starting a ride so audio works on iPhone. Music will duck briefly during voice cues.</p>
+    </section>
+
+    <section class="card">
+      <h3>Custom ride</h3>
+      <p class="muted">Build your own intervals. Times are in seconds; R is bike resistance (set on your bike). RPM is cadence suggestion.</p>
+      <div id="customList"></div>
+      <div class="inline" style="margin-top:8px;">
+        <button id="addStep">+ Add step</button>
+        <button class="ghost" id="useCustom">Use custom ride</button>
+      </div>
+    </section>
+
+    <!-- Fullscreen Ride HUD -->
+    <div id="rideHUD" aria-hidden="true">
+      <div class="hud-total glossy">TOTAL <span id="hudTotal">00:00</span></div>
+      <div class="hud-center glossy" id="hudTime">00:00</div>
+      <div class="hud-bottom">
+        <div class="hud-box">
+          <span class="hud-label glossy">CADENCE</span>
+          <span class="glossy" id="hudRPM">—</span>
+        </div>
+        <div class="hud-box" style="text-align:right;">
+          <span class="hud-label glossy">RESISTANCE</span>
+          <span class="glossy" id="hudR">—</span>
+        </div>
+      </div>
+
+      <!-- dancing figure -->
+      <div id="dancer">
+        <div class="man bounce">
+          <div class="head"></div>
+          <div class="torso"></div>
+          <div class="arm left"></div>
+          <div class="arm right"></div>
+          <div class="leg left"></div>
+          <div class="leg right"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="config.js"></script>
+  <script src="spotify.js"></script>
+  <script src="app.js"></script>
+  <script src="https://sdk.scdn.co/spotify-player.js"></script>
+</body>
+</html>
